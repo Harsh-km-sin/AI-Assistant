@@ -127,17 +127,10 @@ app.post('/api/chat', upload.single('audio'), async (req, res) => {
 
     session.history.push({ role: 'assistant', content: aiText });
 
-    let navigation = null;
-
-    // Start generating audio immediately but don't wait for it - REMOVED for silent chat optimization
-
     res.json({
       text: aiText,
       voiceText: voiceText,
-      // audioId: audioId, // REMOVED
-      // userTranscript: req.file ? userMessage : null, // REMOVED
       sessionId: sessionId,
-      navigation: navigation,
       mode: 'responses'
     });
 
@@ -145,12 +138,6 @@ app.post('/api/chat', upload.single('audio'), async (req, res) => {
     console.error('Chat endpoint error:', error.message || error);
     res.status(500).json({ error: 'Internal Server Error during chat processing.' });
   }
-});
-
-// Get Session History
-app.get('/api/session/:sessionId', (req, res) => {
-  const session = sessions.get(req.params.sessionId);
-  res.json({ history: session ? session.history : [] });
 });
 
 // ---------- WEBSOCKET FOR REALTIME API ----------
@@ -277,7 +264,6 @@ wss.on('connection', async (ws, req) => {
 
           // Return to Realtime API - it will summarize for voice
           rtSession.submitFunctionOutput(call_id, detailedMarkdown);
-
         }
       } catch (e) {
         console.error('❌ Error handling function call:', e);

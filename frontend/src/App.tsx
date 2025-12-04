@@ -82,24 +82,7 @@ export default function App() {
     }
   };
 
-  // AI-Driven Navigation Handler
-  const handleNavigationCommand = useCallback((page: string) => {
-    const pageMap: { [key: string]: string } = {
-      'inventory': 'inventory',
-      'payments': 'payments',
-      'shipments': 'shipments',
-      'credit': 'dashboard', // Fallback for credit since we don't have a screen yet
-      'dashboard': 'dashboard',
-      'invoices': 'invoices',
-      'suppliers': 'suppliers'
-    };
 
-    if (pageMap[page]) {
-      setActiveView(pageMap[page] as any);
-      toast.info(`Navigating to ${page}...`);
-      if (isInitialized) playWhoosh('up');
-    }
-  }, [isInitialized, playWhoosh]);
 
   // Handle incoming messages from Realtime API
   const handleMessageUpdate = useCallback((message: { role: 'user' | 'assistant'; content: string; isStreaming?: boolean }) => {
@@ -133,7 +116,6 @@ export default function App() {
   } = useRealtimeVoice({
     sessionId,
     onMessageUpdate: handleMessageUpdate,
-    onNavigate: handleNavigationCommand,
     audioManager
   });
 
@@ -173,15 +155,13 @@ export default function App() {
       });
 
       // Optimized: No audioId handling
-      const { text: aiText, sessionId: newSessionId, navigation } = response.data;
+      const { text: aiText, sessionId: newSessionId } = response.data;
 
       if (newSessionId && newSessionId !== sessionId) {
         setSessionId(newSessionId);
       }
 
-      if (navigation) {
-        handleNavigationCommand(navigation);
-      }
+
 
       setMessages(prev => [...prev, { role: 'assistant', content: aiText }]);
     } catch (error) {

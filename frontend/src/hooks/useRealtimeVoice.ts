@@ -4,14 +4,12 @@ import { toast } from 'sonner';
 interface UseRealtimeVoiceProps {
     sessionId: string | null;
     onMessageUpdate: (message: { role: 'user' | 'assistant'; content: string; isStreaming?: boolean }) => void;
-    onNavigate: (screen: string) => void;
     audioManager: any;
 }
 
 export function useRealtimeVoice({
     sessionId,
     onMessageUpdate,
-    onNavigate,
     audioManager
 }: UseRealtimeVoiceProps) {
     const [isConnected, setIsConnected] = useState(false);
@@ -153,10 +151,6 @@ export function useRealtimeVoice({
                         // Don't update UI here - let the model response replace the "Listening..." message
                         break;
 
-                    case 'navigation':
-                        onNavigate(message.screen);
-                        break;
-
                     case 'structured_response':
                         onMessageUpdate({
                             role: 'assistant',
@@ -194,7 +188,7 @@ export function useRealtimeVoice({
             toast.error('Failed to activate voice assistant');
             setIsConnected(false);
         }
-    }, [sessionId, onMessageUpdate, onNavigate, audioManager]);
+    }, [sessionId, onMessageUpdate, audioManager]);
 
     // Start microphone streaming
     const startMicrophone = async () => {

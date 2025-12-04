@@ -34,22 +34,13 @@ app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 const upload = multer({ dest: path.join(__dirname, 'uploads') });
 
 // ✅ FIX: Import services ONCE (remove duplicate)
-const { transcribeAudio, textToSpeech } = require('./services/openaiService');
 const { generateResponse, createSessionVectorStore } = require('./services/responsesService');
 const { createRealtimeSession, getRealtimeSession } = require('./services/realtimeService');
 
 // In-Memory Session Store
 const sessions = new Map();
-const audioCache = new Map();
 
 // ---------- ROUTES ----------
-
-// Upload KB PDF (Global Knowledge Base)
-// app.post('/api/upload-kb', upload.single('file'), async (req, res) => {
-//   res.status(501).json({
-//     message: 'Global KB management is now handled via OpenAI Playground Prompt ID.',
-//   });
-// });
 
 // Upload Company PDF (Session Specific)
 app.post('/api/upload-company', upload.single('file'), async (req, res) => {
@@ -96,22 +87,10 @@ app.post('/api/chat', upload.single('audio'), async (req, res) => {
 
     const sessionId = clientSessionId || `session_${Date.now()}`;
 
-    // Handle Audio Input (Transcription)
-    if (req.file) {
-      const originalName = req.file.originalname;
-      const extension = path.extname(originalName) || '.webm';
-      const newPath = req.file.path + extension;
-      fs.renameSync(req.file.path, newPath);
-
-      try {
-        userMessage = await transcribeAudio(newPath);
-      } finally {
-        if (fs.existsSync(newPath)) fs.unlinkSync(newPath);
-      }
-    }
+    // Handle Audio Input (Transcription) - REMOVED for silent chat optimization
 
     if (!userMessage) {
-      return res.status(400).json({ error: 'No text or audio provided' });
+      return res.status(400).json({ error: 'No text provided' });
     }
 
     // Retrieve Session
@@ -150,32 +129,13 @@ app.post('/api/chat', upload.single('audio'), async (req, res) => {
 
     let navigation = null;
 
-    // Start generating audio immediately but don't wait for it
-    let audioId = null;
-    if (voiceText) {
-      audioId = `audio_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-
-      const audioPromise = textToSpeech(voiceText)
-        .then(buffer => buffer.toString('base64'))
-        .catch(err => {
-          console.error("Async TTS generation failed:", err);
-          return null;
-        });
-
-      audioCache.set(audioId, audioPromise);
-
-      setTimeout(() => {
-        if (audioCache.has(audioId)) {
-          audioCache.delete(audioId);
-        }
-      }, 60000);
-    }
+    // Start generating audio immediately but don't wait for it - REMOVED for silent chat optimization
 
     res.json({
       text: aiText,
       voiceText: voiceText,
-      audioId: audioId,
-      userTranscript: req.file ? userMessage : null,
+      // audioId: audioId, // REMOVED
+      // userTranscript: req.file ? userMessage : null, // REMOVED
       sessionId: sessionId,
       navigation: navigation,
       mode: 'responses'
@@ -184,39 +144,6 @@ app.post('/api/chat', upload.single('audio'), async (req, res) => {
   } catch (error) {
     console.error('Chat endpoint error:', error.message || error);
     res.status(500).json({ error: 'Internal Server Error during chat processing.' });
-  }
-});
-
-// TTS endpoint for cached audio
-app.post('/api/tts', async (req, res) => {
-  try {
-    const { text, audioId } = req.body;
-
-    let audioBase64 = null;
-
-    if (audioId && audioCache.has(audioId)) {
-      audioBase64 = await audioCache.get(audioId);
-      audioCache.delete(audioId);
-    }
-
-    if (!audioBase64 && text) {
-      let safeText = text;
-      if (safeText.length > 4000) {
-        safeText = safeText.substring(0, 4000) + '...';
-      }
-      const audioBuffer = await textToSpeech(safeText);
-      audioBase64 = audioBuffer.toString('base64');
-    }
-
-    if (audioBase64) {
-      res.json({ audio: audioBase64 });
-    } else {
-      res.status(404).json({ error: 'Audio not found or generation failed' });
-    }
-
-  } catch (error) {
-    console.error('TTS error:', error);
-    res.status(500).json({ error: 'Failed to generate audio' });
   }
 });
 

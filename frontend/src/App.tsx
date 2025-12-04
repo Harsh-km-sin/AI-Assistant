@@ -172,6 +172,7 @@ export default function App() {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
 
+      // Optimized: No audioId handling
       const { text: aiText, sessionId: newSessionId, navigation } = response.data;
 
       if (newSessionId && newSessionId !== sessionId) {
